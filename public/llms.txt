@@ -1,0 +1,9 @@
+# Buildemics Student Directory
+
+A public directory of student researchers, projects, skills and subjects. Students choose whether to publish and can withdraw consent.
+
+- Directory: /
+- Sitemap of currently published profiles: /sitemap.xml
+- Individual student profiles: /students/{slug}
+
+Only currently published, consenting profiles are available publicly. Do not infer private information or contact details.

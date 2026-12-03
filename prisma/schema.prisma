@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String          @id @db.Uuid
+  email     String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  profile   StudentProfile?
+}
+
+model StudentProfile {
+  id                   String          @id @default(uuid()) @db.Uuid
+  userId               String          @unique @db.Uuid
+  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug                 String          @unique
+  publishedSlug        String?         @unique
+  name                 String          @default("")
+  school               String          @default("")
+  grade                String          @default("")
+  headline             String          @default("")
+  bio                  String          @default("")
+  skills               String[]        @default([])
+  subjects             String[]        @default([])
+  links                Json            @default("[]")
+  consent              Boolean         @default(false)
+  published            Boolean         @default(false)
+  researcherVerified   Boolean         @default(false)
+  isDemo                Boolean         @default(false)
+  publishedSnapshot    Json?
+  publishedAt          DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  privacy              ProfilePrivacy?
+  projects             Project[]
+  research             Research[]
+  uploads              Upload[]
+  @@index([consent, published, researcherVerified])
+}
+
+model ProfilePrivacy {
+  profileId  String         @id @db.Uuid
+  profile    StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  showSchool Boolean        @default(false)
+  showGrade  Boolean        @default(true)
+  showLinks  Boolean        @default(true)
+}
+
+model Project {
+  id          String         @id @default(uuid()) @db.Uuid
+  profileId   String         @db.Uuid
+  profile     StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title       String
+  description String         @default("")
+  url         String?
+  position    Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  @@index([profileId, position])
+}
+
+model Research {
+  id          String         @id @default(uuid()) @db.Uuid
+  profileId   String         @db.Uuid
+  profile     StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title       String
+  description String         @default("")
+  url         String?
+  position    Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  @@index([profileId, position])
+}
+
+model Upload {
+  id          String         @id @default(uuid()) @db.Uuid
+  profileId   String         @db.Uuid
+  profile     StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  storagePath String         @unique
+  filename    String
+  contentType String
+  size        Int
+  createdAt   DateTime       @default(now())
+  @@index([profileId])
+}
