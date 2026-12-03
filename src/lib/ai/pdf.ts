@@ -1,5 +1,7 @@
-import { PDFParse } from "pdf-parse";
 export async function extractPdf(bytes: Uint8Array) {
+  // Load PDF dependencies only when a PDF is processed; text-only requests should not depend on native canvas initialization.
+  await import("pdf-parse/worker");
+  const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data: bytes, isEvalSupported: false });
   try {
     const info = await parser.getInfo();

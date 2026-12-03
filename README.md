@@ -1,51 +1,70 @@
 # Buildemics Student Directory
 
-A consent-first public directory for student research, projects and skills. Students can create and edit a private draft, then explicitly approve a separate snapshot for publication. Visitors can search published profiles without an account.
+**Live demo:** [buildemics-six.vercel.app](https://buildemics-six.vercel.app/)
+
+**Source:** [github.com/sarthakgupta023/Buildemics](https://github.com/sarthakgupta023/Buildemics)
+
+Buildemics connects students with PhD mentors for research projects. This directory gives students a place to share their work while keeping control over what becomes public. A student can create a private draft from a resume or project, review it, and explicitly publish a snapshot for others to discover.
 
 ## Features
 
-- Email/password sign-up and sign-in with Supabase Auth; optional Google OAuth when configured.
-- Private PDF and text uploads, project descriptions and links. Gemini can generate a structured, editable draft; an independently opted-in Groq fallback handles extractable text. Manual editing remains available.
-- Explicit directory consent, draft preview, field-level visibility for school, grade and links, and publish, update and unpublish controls. Revoking consent removes the profile from public queries immediately.
-- Search by keyword, skill, subject, grade or project, with verified Buildemics researchers listed first. The ten seeded profiles and their researcher flags are clearly marked as fictional demonstrations.
-- Server-rendered profiles with clean URLs, Person JSON-LD, canonical and Open Graph metadata, generated social images, a dynamic sitemap, `robots.txt` and `llms.txt`.
+- Search the directory by name, skill, subject, grade, research or project. Verified Buildemics researchers appear first; the ten seeded profiles are clearly identified as fictional demonstrations.
+- Sign up or sign in, upload a private PDF or text file, add projects and research, and edit a profile in the dashboard.
+- Generate an editable draft from source material with Gemini, or opt in separately to a Groq text fallback. Students can also write their profile manually.
+- Preview the draft, choose whether school, grade and links are visible, and explicitly consent and approve before publishing. Withdrawing consent removes the profile from public queries.
+- Open a server-rendered profile at its own URL, share it, and use its generated social preview. Profiles include Schema.org Person JSON-LD and canonical metadata; a dynamic sitemap, `robots.txt`, and `llms.txt` support discovery.
 
-## Architecture and privacy
+## Stack and architecture
 
-Next.js App Router, TypeScript and Tailwind CSS provide the application; Supabase Auth handles identity, private Supabase Storage holds uploads, and PostgreSQL with Prisma stores profiles and publication snapshots. Gemini and optional Groq generation are server-side and validated with Zod. Supabase Storage policies restrict file access to the owning user, while server-side checks protect profile mutations. Resumes and authentication email addresses are never included in public snapshots. Researcher verification is administrator-controlled.
+Next.js App Router, TypeScript, Tailwind CSS, Supabase Auth and Storage, PostgreSQL, Prisma, Gemini, Groq and Zod. The app is deployed on Vercel.
 
-Consent defaults to false. Editing a draft does not change the published snapshot; publishing requires consent and explicit approval. Public directory, profile, social-image and sitemap queries check current consent and publication status. Externally cached crawler or social-network copies cannot be recalled by the application. Contact filtering and AI grounding are best effort, not guarantees: students must review generated content and remove private details before publishing.
+```mermaid
+flowchart LR
+  Visitor -->|browse and search| App[Next.js on Vercel]
+  Student -->|sign in and edit| App
+  App --> Auth[Supabase Auth]
+  App --> DB[(PostgreSQL · Prisma)]
+  App --> Storage[Private Supabase Storage]
+  App -->|student consent| Gemini
+  App -->|separate fallback consent| Groq
+  DB -->|consent and published status| Public[Public profile snapshot]
+```
+
+Each student owns a `User` and `StudentProfile`, with related projects, research, uploads and privacy settings. Draft fields are separate from the published snapshot; saving edits does not change the public page until the student approves an update. Researcher verification is administrator-controlled. Storage policies and server-side ownership checks restrict private files and mutations to their owner. Authentication email addresses and original resumes are not included in public snapshots.
+
+## AI and privacy
+
+The server extracts PDF text and asks Gemini for JSON matching a schema, then validates the response with Zod. Sparse scanned PDFs can be sent to Gemini as documents. If Gemini fails, a student who separately consented to Groq processing can use a text-only fallback; Groq does not receive the raw PDF. The server filters recognizable contact details and never publishes generated content automatically. Students should review every generated claim and remove private information before publishing: redaction and grounding are best effort, not guarantees.
+
+Gemini Flash and Flash-Lite returned provider availability errors during testing. Groq generation was successfully verified locally with fictional content; production AI availability should be checked after each deployment. Manually entered profiles remain available if generation fails.
 
 ## Local setup
 
-1. Install a compatible Node.js runtime (Node 22 or later is recommended) and run `npm install`.
-2. Create a Supabase project, enable email/password authentication, and copy `.env.example` to `.env.local`. Configure the Supabase URL and publishable key. Set `NEXT_PUBLIC_SITE_URL` to the exact application origin without a trailing slash. Add `<origin>/auth/callback` to Supabase Auth redirect URLs. For production, configure SMTP and appropriate email confirmation. Google OAuth is optional; enable it in Supabase and set `ENABLE_GOOGLE_OAUTH=true` if desired.
-3. Set server-only `DATABASE_URL` to the Supabase transaction-pooler URL and `DIRECT_URL` to a direct or session-pooler URL suitable for migrations. The standard transaction-pooler URL uses `?pgbouncer=true`; the application adds it for the standard Supabase transaction-pooler host when omitted. Prisma CLI reads `.env` rather than `.env.local`, so export these two variables or provide an ignored `.env` for CLI commands. Never commit database URLs or credentials.
-4. Apply the migrations with `npx prisma migrate deploy` using a role permitted to create the application tables and storage policies. Run `npm run dev`. Validate with `npm run typecheck`, `npm run lint`, and `npm run build`.
-5. For AI generation, set server-only `GEMINI_API_KEY` and optionally `GEMINI_MODEL` (default `gemini-3.8-flash`). To enable the optional backup, set server-only `GROQ_API_KEY` and optionally `GROQ_MODEL` (default `openai/gpt-oss-20b`). Keep all keys outside browser code.
+1. Install Node.js 22 or later and run `npm install`.
+2. Copy `.env.example` to `.env.local`. Add your Supabase project URL and publishable key, PostgreSQL connection strings, and the API keys for the providers you intend to use. Never commit real credentials.
+3. Set `NEXT_PUBLIC_SITE_URL` to your local origin, such as `http://localhost:3000`. Add `<origin>/auth/callback` to the allowed redirect URLs in Supabase Auth. Enable email/password authentication and configure Google OAuth only if needed.
+4. Export `DATABASE_URL` and `DIRECT_URL`, or put them in an ignored `.env` for the Prisma CLI. Run `npx prisma migrate deploy`, then `npm run dev`.
+5. Run `npm run typecheck`, `npm run lint` and `npm run build` to check the project.
 
-## AI processing
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public project configuration for Supabase Auth and Storage. |
+| `DATABASE_URL`, `DIRECT_URL` | Server-only pooled application and direct migration connections. |
+| `NEXT_PUBLIC_SITE_URL` | Canonical application origin and authentication callback base. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Server-only Gemini credentials and configurable model. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Server-only, optional Groq fallback credentials and model. |
+| `ENABLE_GOOGLE_OAUTH` | Enables the Google sign-in option when configured in Supabase. |
+| `SUPABASE_SERVICE_ROLE_KEY`, `DEMO_SEED_EMAIL_DOMAIN` | Used only by the optional fictional seed; not needed by the running app. |
 
-The dashboard requires explicit consent before sending selected files, descriptions or links to Gemini. Text-based PDFs are parsed server-side and recognizable contact details are filtered; a PDF with sparse text may be sent as a complete document for Gemini's visual processing. Links are references and are not fetched. The separate Groq checkbox permits a fallback only if Gemini fails. Groq receives extracted, contact-filtered text, descriptions and links, not raw scanned PDFs. For a scanned document without extractable text, enter a description or use the manual editor.
+## Testing and deployment
 
-Both providers return structured output validated with Zod. Profile generation fills empty draft fields and never publishes; headline and biography regeneration returns suggestions for review. A student can continue manually if providers fail. Gemini Flash and Flash-Lite returned HTTP 503 during verification; availability depends on the provider, account and region. Groq generation was successfully verified with fictional text, including through the authenticated draft route. Review the providers' current terms and data-handling settings before processing student documents.
+The project has been checked with TypeScript, ESLint and a production build. End-to-end checks covered authentication, private storage isolation, publication and consent withdrawal. The live directory, fictional profiles, search, sitemap, `llms.txt` and profile JSON-LD were checked against the deployed site. See [submission notes](SUBMISSION.md) for a demo narration and proposed next steps.
 
-`POST /api/profile/generate` accepts `{ "processingConsent": true, "groqConsent": false, "uploadIds": [], "description": "...", "projectLinks": [], "mode": "profile" }` from an authenticated, same-origin request. Modes `headline` and `bio` return suggestions without saving. At most four owned files totaling 12 MB may be selected; individual PDFs are limited to 10 MB and 30 pages, and UTF-8 text files to 1 MB. Gemini requests have a 30-second timeout and at most one retry for transient failures. Source quotations are shown only when they can be matched to extractable text.
+For Vercel, set the application and server-only environment variables in the project settings, use `https://buildemics-six.vercel.app` for `NEXT_PUBLIC_SITE_URL`, add `https://buildemics-six.vercel.app/auth/callback` to Supabase Auth redirect URLs, and deploy after migrations are applied. The service-role key is only for seeding and should not be configured as an application runtime variable. The optional `npm run seed:demo` script creates ten labeled fictional accounts through Supabase Auth Admin without sending email; it requires a temporarily configured service-role key.
 
-## Public API and discovery
+## Limitations and next steps
 
-`GET /api/public/profiles?q=...` and `GET /api/public/profiles/<slug>` return currently consenting, published snapshots. `/students/<slug>` is the server-rendered profile; `/sitemap.xml` lists public profiles, `/robots.txt` identifies crawler rules, and `/llms.txt` describes the directory. Public API responses and social images are uncached by the application. Profile, image and sitemap access is removed when consent is revoked.
-
-Private profile and upload endpoints require a Supabase session; mutations require a same-origin request. `GET /api/profile` returns the caller's draft, `PUT /api/profile` saves it, and `DELETE /api/profile` removes it after uploads are deleted. `POST /api/profile/consent` changes consent, and `POST` or `DELETE /api/profile/publish` publishes or unpublishes. `POST /api/uploads` accepts a PDF or UTF-8 text file, and `DELETE /api/uploads?id=<uuid>` deletes an owned upload.
-
-## Fictional demonstration profiles
-
-The optional, idempotent seed creates ten labeled fictional profiles with demonstration researcher flags. It uses the Supabase Auth Admin API, refuses to overwrite non-demo accounts or profiles, and confirms the fictional accounts without sending email. To run it, temporarily set server-only `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` and execute `npm run seed:demo`. Addresses use the reserved `example.com` domain by default; `DEMO_SEED_EMAIL_DOMAIN` can be set to a domain you control. Remove the service-role key afterward. The seed does not run automatically on install or deployment, and the service-role key is not needed by the application at runtime.
-
-## Vercel deployment
-
-Import the repository into Vercel as a Next.js project. Configure the public Supabase settings and `NEXT_PUBLIC_SITE_URL` for the production origin, plus the server-only database and AI variables required by the selected providers. Do **not** configure the seed service-role key as an application runtime variable. Apply Prisma migrations using `DIRECT_URL` before serving traffic, and add the production callback URL in Supabase Auth. Deploy and verify sign-in, consent, uploads, publishing and revocation against the production URL. Configure a custom SMTP provider and review the demo's disabled email-confirmation setting before public use.
-
-## Known limitations
-
-Semantic search and pgvector embeddings are not implemented; the directory uses in-memory keyword filtering of published snapshots and is intended for a small directory. AI output and contact-detail removal require human review. Gemini experienced provider availability errors during testing, although Groq generation was verified. No administrative UI for researcher verification is included.
+- Semantic search and pgvector embeddings are not implemented; keyword filtering currently operates in memory and is intended for a small directory.
+- AI output can be incomplete or incorrect, and contact-detail filtering cannot catch every format. Student review is required.
+- There is no administrative UI for researcher verification. Externally cached social or crawler copies cannot be recalled after consent is withdrawn.
+- For broader public use, configure production email delivery and confirmation, add rate limiting and observability, and test provider and deployment behavior continuously.
